@@ -1,0 +1,2 @@
+# 所有 .py 文件使用 LF 换行符
+*.py text eol=lf
