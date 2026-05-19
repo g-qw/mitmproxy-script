@@ -107,7 +107,7 @@ class ConsoleLogSink:
 
 class SqliteSink:
     def __init__(self, db_path: str = "traffic_logs.db") -> None:
-        self._db_path = Path(db_path)
+        self._db_path = Path(__file__).with_name(db_path)
         self._conn = sqlite3.connect(self._db_path)
         self._init_schema()
 

@@ -1,0 +1,20 @@
+services:
+  mitmproxy:
+    image: mitmproxy/mitmproxy:latest
+    container_name: mitmproxy-dev
+    ports:
+      - "8030:8030"
+    volumes:
+      - ./addons:/home/mitmproxy/addons
+      - ./traffic_logs.db:/home/mitmproxy/addons/traffic_logs.db
+    command: >
+      mitmdump
+      --mode reverse:https://poc-evoc.szmckj.cn
+      --listen-host 0.0.0.0
+      --listen-port 8030
+      -s /home/mitmproxy/addons/logger.py
+      --set termlog=error
+      --set flow_detail=3
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
