@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import logging
 import os
@@ -6,6 +8,8 @@ from pathlib import Path
 from typing import Protocol
 
 from traffic_event import TrafficEvent
+
+MAX_LOG_BODY_TEXT_LEN = 500
 
 
 class EventSink(Protocol):
@@ -27,6 +31,15 @@ class ConsoleLogSink:
     def close(self) -> None:
         return None
 
+    def _clip_for_log(self, text: str | None, max_len: int = MAX_LOG_BODY_TEXT_LEN) -> str:
+        if text is None:
+            return "None"
+
+        if len(text) > max_len:
+            return text[:max_len] + "..."
+
+        return text
+
     def _format_event(self, event: TrafficEvent) -> tuple[str, str]:
         if event.event_type == "http_request":
             return (
@@ -35,7 +48,7 @@ class ConsoleLogSink:
                     f"flow_id={event.flow_id} client={event.client_addr} "
                     f"method={event.method} url={event.url}\n"
                     f"  headers={self._format_selected_headers(event.headers)}\n"
-                    f"  body={event.body_text}"
+                    f"  body={self._clip_for_log(event.body_text)}"
                 ),
             )
 
@@ -46,7 +59,7 @@ class ConsoleLogSink:
                     f"flow_id={event.flow_id} client={event.client_addr} "
                     f"status={event.status_code} url={event.url}\n"
                     f"  headers={self._format_selected_headers(event.headers)}\n"
-                    f"  body={event.body_text}"
+                    f"  body={self._clip_for_log(event.body_text)}"
                 ),
             )
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 from datetime import datetime
 
@@ -7,8 +9,6 @@ from traffic_event import TrafficEvent
 from traffic_sinks import ConsoleLogSink, SqliteSink
 
 logger = logging.getLogger(__name__)
-
-MAX_TEXT_LEN = 500
 
 # Headers in this set are masked before they are written to logs.
 SENSITIVE_HEADERS = {
@@ -62,12 +62,6 @@ class TrafficLogger:
 
         return "unknown"
 
-    def _clip_text(self, text: str, max_len: int = MAX_TEXT_LEN) -> str:
-        if len(text) > max_len:
-            return text[:max_len] + "..."
-
-        return text
-
     def _is_text_content_type(self, content_type: str) -> bool:
         if not content_type:
             return False
@@ -91,7 +85,7 @@ class TrafficLogger:
             return "<binary data>", len(content), True
 
         text = content.decode("utf-8", errors="replace")
-        return self._clip_text(text), len(content), False
+        return text, len(content), False
 
     def _extract_ws_message(self, message) -> tuple[str, str, int, bool]:
         size = len(message.content)
@@ -99,7 +93,7 @@ class TrafficLogger:
             text = message.content
             if isinstance(text, bytes):
                 text = text.decode("utf-8", errors="replace")
-            return "text", self._clip_text(text), size, False
+            return "text", text, size, False
 
         return "binary", "<binary data>", size, True
 
