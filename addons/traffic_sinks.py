@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import sqlite3
 from pathlib import Path
 from typing import Protocol
@@ -169,6 +170,84 @@ class SqliteSink:
                 event.body_text,
                 event.body_size,
                 1 if event.is_binary else 0,
+                json.dumps(event.extra, ensure_ascii=True),
+            ),
+        )
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+class PostgresSink:
+    def __init__(self) -> None:
+        database_url = os.environ.get("DATABASE_URL")
+        if not database_url:
+            raise RuntimeError("DATABASE_URL is required for PostgresSink")
+
+        import psycopg
+
+        self._conn = psycopg.connect(database_url)
+        self._init_schema()
+
+    def _init_schema(self) -> None:
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS traffic_events (
+                id BIGSERIAL PRIMARY KEY,
+                timestamp TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                protocol TEXT NOT NULL,
+                flow_id TEXT NOT NULL,
+                client_addr TEXT NOT NULL,
+                url TEXT,
+                method TEXT,
+                status_code INTEGER,
+                direction TEXT,
+                message_type TEXT,
+                headers_json TEXT,
+                body_text TEXT,
+                body_size INTEGER,
+                is_binary BOOLEAN NOT NULL DEFAULT FALSE,
+                extra_json TEXT
+            )
+            """
+        )
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_traffic_events_flow_id ON traffic_events(flow_id)"
+        )
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_traffic_events_event_type ON traffic_events(event_type)"
+        )
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_traffic_events_timestamp ON traffic_events(timestamp)"
+        )
+        self._conn.commit()
+
+    def write(self, event: TrafficEvent) -> None:
+        self._conn.execute(
+            """
+            INSERT INTO traffic_events (
+                timestamp, event_type, protocol, flow_id, client_addr,
+                url, method, status_code, direction, message_type,
+                headers_json, body_text, body_size, is_binary, extra_json
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                event.timestamp,
+                event.event_type,
+                event.protocol,
+                event.flow_id,
+                event.client_addr,
+                event.url,
+                event.method,
+                event.status_code,
+                event.direction,
+                event.message_type,
+                json.dumps(event.headers, ensure_ascii=True),
+                event.body_text,
+                event.body_size,
+                event.is_binary,
                 json.dumps(event.extra, ensure_ascii=True),
             ),
         )

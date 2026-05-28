@@ -6,7 +6,6 @@ services:
       - "8030:8030"
     volumes:
       - ./addons:/home/mitmproxy/addons
-      - ./traffic_logs.db:/home/mitmproxy/addons/traffic_logs.db
     command: >
       mitmdump
       --mode reverse:https://poc-evoc.szmckj.cn

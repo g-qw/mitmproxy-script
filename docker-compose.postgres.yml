@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: mitmproxy-dev-postgres
+    environment:
+      POSTGRES_DB: traffic_logs
+      POSTGRES_USER: traffic_user
+      POSTGRES_PASSWORD: traffic_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  mitmproxy:
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    container_name: mitmproxy-dev
+    depends_on:
+      - postgres
+    ports:
+      - "8030:8030"
+    environment:
+      DATABASE_URL: postgresql://traffic_user:traffic_pass@postgres:5432/traffic_logs
+    volumes:
+      - ./addons:/home/mitmproxy/addons
+    command: >
+      mitmdump
+      --mode reverse:https://poc-evoc.szmckj.cn
+      --listen-host 0.0.0.0
+      --listen-port 8030
+      -s /home/mitmproxy/addons/logger_postgres.py
+      --set termlog=error
+      --set flow_detail=3
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+
+volumes:
+  postgres_data:
